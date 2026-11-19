@@ -153,6 +153,43 @@ test('GPX Studio 使用隔离窗口打开本机副本，编辑结果导回原文
       return (await fetch(file)).status;
     })).toBe(404);
 
+    // 只模拟定位坐标和用户对原生对话框的选择，保留 Chromium 和 Electron 权限流程。
+    await editor.context().setGeolocation({ latitude: 22.7, longitude: 114.3, accuracy: 25 });
+    await desktop.evaluate(({ dialog }) => {
+      const showMessageBox = dialog.showMessageBox.bind(dialog);
+      globalThis.testLocationPrompts = 0;
+      dialog.showMessageBox = (window, options) => {
+        if (options?.title !== 'GPX Studio 定位') return showMessageBox(window, options);
+        return Promise.resolve({ response: ++globalThis.testLocationPrompts === 1 ? 1 : 0 });
+      };
+    });
+    expect(await editor.evaluate(async () => ({
+      location: (await navigator.permissions.query({ name: 'geolocation' })).state,
+      camera: (await navigator.permissions.query({ name: 'camera' })).state
+    }))).toEqual({ location: 'granted', camera: 'denied' });
+
+    // 同源子页面也不得获得定位权限，只有顶层路径可申请。
+    expect(await editor.evaluate(async () => {
+      const frame = document.createElement('iframe');
+      frame.src = '/zh/app';
+      const loaded = new Promise(resolve => frame.addEventListener('load', resolve, { once: true }));
+      document.body.appendChild(frame);
+      await loaded;
+      const state = (await frame.contentWindow.navigator.permissions.query({ name: 'geolocation' })).state;
+      frame.remove();
+      return state;
+    })).toBe('denied');
+    /** @returns {Promise<{error?: number, latitude?: number, longitude?: number}>} 测试坐标或标准拒绝码。 */
+    const locate = () => editor.evaluate(() => new Promise(resolve => {
+      navigator.geolocation.getCurrentPosition(
+        ({ coords }) => resolve({ latitude: coords.latitude, longitude: coords.longitude }),
+        error => resolve({ error: error.code }), { timeout: 3000 });
+    }));
+    expect(await locate()).toEqual({ error: 1 });
+    expect(await locate()).toEqual({ latitude: 22.7, longitude: 114.3 });
+    expect(await locate()).toEqual({ latitude: 22.7, longitude: 114.3 });
+    expect(await desktop.evaluate(() => globalThis.testLocationPrompts)).toBe(2);
+
     // 上游支持导出 rte；通过详情页导入入口复用原有持久化流程。
     await editor.close();
     const chooseFile = page.waitForEvent('filechooser');

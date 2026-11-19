@@ -26,7 +26,7 @@
 | `src/component/map-view.component.ts` | 底图、地形、路线图层、文件夹对比。悬停时临时置顶可见的高亮路线，结束后恢复图层添加顺序。右键列表和点击地图线条共用详情入口。 |
 | `src/component/amap-view.component.ts`、`src/amap-frame/index.html` | 高德 JS API 2.0 的宿主与隔离页，固定消息同步可见轨迹、视角与交互。 |
 | `src/component/management-view.component.ts`、`settings-view.component.ts` | 文件夹与路线编辑、GPX/备份导入、Mapbox 设置；组件使用内联模板。 |
-| `desktop/gpx-studio.cjs`、`src/services/gpx-exchange.ts` | 官方 GPX Studio 在线编辑窗与本机轨迹副本交接；独立会话，使用一次性协议 URL，不给编辑器提供 IPC 或磁盘路径。 |
+| `desktop/gpx-studio.cjs`、`src/services/gpx-exchange.ts` | 官方 GPX Studio 编辑窗与本机轨迹交接；独立会话及一次性 URL；仅顶层编辑页可申请定位，Windows 使用 WinRT。 |
 | `main.js`、`preload.js` | 窗口、文件持久化、`save-data/load-data` IPC；桥接为 `window.electronAPI.saveData/loadData`。 |
 | `GPX_example/`、`FIT_example/`、`Docs/` | 前两者含 GPX 和码表 FIT 样例；`Docs/` 中的历史提示词与功能设想不代表已实现或已授权需求。 |
 

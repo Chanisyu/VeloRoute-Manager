@@ -104,6 +104,8 @@ npm run dev
 
 桌面版通过独立的浏览器窗口加载官方编辑器，并在本机交接路线副本。使用官方编辑器无需配置 GPX Studio API Key。编辑器启动、在线底图、自动算路和补取高程依赖相应的在线服务，打开本地文件、剪裁及合并由编辑器在本机执行。GPX Studio 使用自己的底图配置，VeloRoute 的高德凭据不传给编辑器。详见 [GPX Studio 文件操作](https://gpx.studio/help/menu/file)和[路线规划说明](https://gpx.studio/help/toolbar/routing)。
 
+Windows 版支持 GPX Studio 的当前位置按钮。请在 Windows「隐私和安全性 → 位置」启用定位服务并允许桌面应用访问位置。编辑器首次请求时会询问是否授权，授权有效至该编辑窗口关闭。
+
 ## 项目结构
 
 ```code

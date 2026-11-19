@@ -11,6 +11,12 @@ let win = null;
 // 仅设置当前应用的 Chromium 语言，使原生网页提示和文件输入控件与中文界面一致。
 app.commandLine.appendSwitch('lang', 'zh-CN');
 
+if (process.platform === 'win32') {
+  // Electron 30 对应 Chromium 124，可通过 WinRT 使用 Windows 定位服务。
+  const enabledFeatures = app.commandLine.getSwitchValue('enable-features');
+  app.commandLine.appendSwitch('enable-features', [enabledFeatures, 'WinrtGeolocationImplementation'].filter(Boolean).join(','));
+}
+
 /** @returns {void} 使用中文标注桌面菜单，编辑、缩放和窗口动作仍交由 Electron 标准角色处理。 */
 function configureChineseMenu() {
   Menu.setApplicationMenu(Menu.buildFromTemplate([

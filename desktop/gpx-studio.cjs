@@ -1,4 +1,4 @@
-const { BrowserWindow, protocol, session } = require('electron');
+const { BrowserWindow, dialog, protocol, session } = require('electron');
 const { randomUUID } = require('node:crypto');
 
 const editorOrigin = 'https://gpx.studio';
@@ -32,18 +32,72 @@ function readCopy(request) {
   return response;
 }
 
+/** @param {string | undefined} address 发起请求的页面地址。 @returns {boolean} 是否属于官方编辑页（含各语言路径）。 */
+function isEditorPage(address) {
+  if (!address || !URL.canParse(address)) return false;
+  const url = new URL(address);
+  return url.origin === editorOrigin && /^\/(?:[a-z]{2,3}(?:-[a-z\d]+)*\/)?app\/?$/i.test(url.pathname);
+}
+
+/** @param {Electron.BrowserWindow} window 当前编辑器窗口。 @returns {void} 安装限定到该窗口顶层编辑页的定位权限。 */
+function configureEditorPermissions(window) {
+  const editorContents = window.webContents;
+  const isolated = editorContents.session;
+  let allowed = false;
+  let prompt = null;
+
+  /**
+   * @param {Electron.WebContents | null} contents 权限请求所属页面。
+   * @param {string} permission Electron 权限名称。
+   * @param {{isMainFrame: boolean, requestingUrl?: string}} details Electron 提供的框架上下文。
+   * @returns {boolean} 当前页面是否具备申请定位的资格。
+   */
+  const canRequestLocation = (contents, permission, details) =>
+    permission === 'geolocation' && contents === editorContents && !editorContents.isDestroyed()
+    && details.isMainFrame && isEditorPage(details.requestingUrl) && isEditorPage(editorContents.getURL());
+
+  // 地图控件先检查定位是否可用；真正获取位置仍会进入请求处理器进行用户授权。
+  isolated.setPermissionCheckHandler((contents, permission, _origin, details) =>
+    canRequestLocation(contents, permission, details));
+  isolated.setPermissionRequestHandler((contents, permission, callback, details) => {
+    if (!canRequestLocation(contents, permission, details)) {
+      callback(false);
+      return;
+    }
+    if (allowed) {
+      callback(true);
+      return;
+    }
+
+    // 同一次定位操作可能发出并发请求，只显示一次确认。授权仅保存在当前窗口内存中。
+    prompt ??= dialog.showMessageBox(window, {
+      type: 'question',
+      title: 'GPX Studio 定位',
+      message: '允许 GPX Studio 获取当前位置？',
+      detail: '当前位置将提供给 gpx.studio。授权有效至此编辑窗口关闭。',
+      buttons: ['允许定位', '取消'],
+      defaultId: 1,
+      cancelId: 1
+    }).then(({ response }) => response === 0).catch(() => false).finally(() => { prompt = null; });
+    void prompt.then(confirmed => {
+      allowed = confirmed && canRequestLocation(contents, permission, details);
+      callback(allowed);
+    });
+  });
+}
+
 /** @param {Electron.BrowserWindow} parent 路线管理主窗口。 @returns {Electron.BrowserWindow} 无 preload、独立会话的官方编辑器。 */
 function createEditor(parent) {
   const isolated = session.fromPartition(partition);
   if (!isolated.protocol.isProtocolHandled(scheme)) {
     isolated.protocol.handle(scheme, readCopy);
-    isolated.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
   }
   const window = new BrowserWindow({
     parent, width: 1280, height: 800, show: false, autoHideMenuBar: true,
     title: 'GPX Studio',
     webPreferences: { session: isolated, sandbox: true, nodeIntegration: false, contextIsolation: true }
   });
+  configureEditorPermissions(window);
   /** @param {Electron.Event} event 导航事件。 @param {string} url 跳转目标。 @returns {void} 将编辑器顶层限制在官方 HTTPS 站点。 */
   const keepOrigin = (event, url) => {
     if (new URL(url).origin !== editorOrigin) event.preventDefault();
