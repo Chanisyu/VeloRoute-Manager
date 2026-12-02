@@ -1,0 +1,17 @@
+name: 建议改进
+description: 提出能改善路线管理或分析工作的功能
+body:
+  - type: textarea
+    id: workflow
+    attributes:
+      label: 使用场景
+      description: 说明你试图完成的工作和目前遇到的困难。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 理想行为
+      description: 说明改进后希望怎样操作。涉及统计或文件格式时，请说明期望结果。
+    validations:
+      required: true

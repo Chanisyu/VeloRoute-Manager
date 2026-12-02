@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- 深蓝底和带首尾节点的折线路径，在 Windows 小图标尺寸下仍易辨识。 -->
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="#14283b"/>
+  <path d="M58 89 110 173Q117 184 125 174L192 78" fill="none" stroke="#62dfc0" stroke-width="21" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="58" cy="89" r="15" fill="#f2fffc"/>
+  <circle cx="192" cy="78" r="15" fill="#f2fffc"/>
+</svg>

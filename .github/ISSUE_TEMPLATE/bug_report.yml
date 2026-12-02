@@ -1,0 +1,26 @@
+name: 报告问题
+description: 报告 Windows 版或源码构建中的功能、数据和安装问题
+body:
+  - type: markdown
+    attributes:
+      value: 请使用合成轨迹或已脱敏的片段。公开报告中不要附原始备份、精确坐标、设备编号或地图凭据。漏洞请查阅仓库的 SECURITY.md。
+  - type: input
+    id: environment
+    attributes:
+      label: 应用和 Windows 版本
+      description: 填写「帮助 → 关于」中的版本，或源码提交。注明安装版或开发预览。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: 如何重现
+      description: 写出操作步骤。涉及导入时注明 GPX/FIT，涉及地图时注明底图。
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 预期结果、实际结果与错误提示
+    validations:
+      required: true

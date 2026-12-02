@@ -1,18 +1,25 @@
-name: 开发基线验证
+name: Windows 构建与验证
 
 on:
   push:
+    branches: [main]
+    tags: ['v*']
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
   windows:
-    runs-on: windows-latest
+    runs-on: windows-2022
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      # 固定到上游发行提交，更新时同时核对版本与提交 SHA。
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238 # v6.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -22,9 +29,23 @@ jobs:
       - run: npm run electron:build
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
-      - uses: actions/upload-artifact@v4
+      - name: 核对版本并生成 SHA-256
+        id: delivery
+        shell: pwsh
+        run: ./scripts/prepare-windows-release.ps1
+      # Actions 产物供审核与试装，公开 Release 由维护者在试装后创建。
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
         with:
-          name: windows-x64-installer
-          path: release/*.exe
+          name: windows-x64-${{ github.sha }}
+          path: |
+            ${{ steps.delivery.outputs.installer }}
+            ${{ steps.delivery.outputs.checksum }}
           if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: failure()
+        with:
+          name: windows-test-diagnostics
+          path: test-results/
+          if-no-files-found: ignore
           retention-days: 7

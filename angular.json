@@ -20,6 +20,11 @@
             "tsConfig": "tsconfig.app.json",
             "assets": [
               {
+                "glob": "veloroute.svg",
+                "input": "assets/brand",
+                "output": "brand"
+              },
+              {
                 "glob": "*",
                 "input": "src/amap-frame",
                 "output": "amap"

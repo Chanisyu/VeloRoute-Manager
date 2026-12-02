@@ -1,5 +1,5 @@
 
-const { app, BrowserWindow, ipcMain, dialog, Menu, safeStorage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, Menu, safeStorage, shell } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL } = require('url');
@@ -64,6 +64,51 @@ let quitting = false;
 let closeRequest = null;
 let closeTimer;
 
+const supportOrigins = new Set([
+  'https://mapbox.com', 'https://www.mapbox.com', 'https://apps.mapbox.com',
+  'https://www.openstreetmap.org'
+]);
+
+/**
+ * 在系统浏览器打开应用内现有的地图官网、署名及问题反馈链接。
+ * @param {string} address 渲染进程请求打开的地址。
+ * @returns {void} 仅允许固定 HTTPS 来源；其他地址留在导航拦截处丢弃。
+ */
+function openMapLink(address) {
+  if (!URL.canParse(address)) return;
+  const url = new URL(address);
+  if (url.protocol !== 'https:' || url.username || url.password || !supportOrigins.has(url.origin)) return;
+  void shell.openExternal(url.href).catch(() => console.warn('无法打开地图服务链接'));
+}
+
+/**
+ * 限制主窗口及其默认会话的导航与权限，并为公共 OSM 瓦片请求提供应用身份。
+ * @param {Electron.WebContents} contents 主窗口网页及其独立于编辑器的默认会话。
+ * @returns {void} GPX Studio 定位等独立会话行为不经过这些处理器。
+ */
+function configureMainPage(contents) {
+  contents.on('will-navigate', (event, address) => {
+    event.preventDefault();
+    openMapLink(address);
+  });
+  contents.on('will-redirect', (event, _address, _inPlace, isMainFrame) => {
+    if (isMainFrame) event.preventDefault();
+  });
+  contents.setWindowOpenHandler(({ url }) => {
+    openMapLink(url);
+    return { action: 'deny' };
+  });
+  contents.session.setPermissionCheckHandler(() => false);
+  contents.session.setPermissionRequestHandler((_contents, _permission, respond) => respond(false));
+  contents.session.webRequest.onBeforeSendHeaders({ urls: ['https://tile.openstreetmap.org/*'] }, (details, respond) => {
+    // 仅标识发送给公共瓦片服务器的请求，不修改高德、Mapbox 或系统浏览器的请求。
+    const headers = details.requestHeaders;
+    const header = Object.keys(headers).find(key => key.toLowerCase() === 'user-agent') ?? 'User-Agent';
+    headers[header] = `VeloRouteManager/${app.getVersion()} (+https://github.com/Chanisyu/VeloRoute-Manager)`;
+    respond({ requestHeaders: headers });
+  });
+}
+
 /** @param {Electron.IpcMainEvent | Electron.IpcMainInvokeEvent} event IPC 来源。 @returns {boolean} 仅允许当前窗口的可信顶层页面。 */
 function trustedSender(event) {
   const expected = useDevServer ? 'http://127.0.0.1:4200/'
@@ -105,13 +150,17 @@ function createWindow() {
     width: 1280,
     height: 800,
     title: app.isPackaged ? 'VeloRoute Manager' : 'VeloRoute Manager [开发]',
+    icon: path.join(__dirname, 'assets/brand/veloroute.ico'),
     webPreferences: {
+      // 显式固定默认安全设置，避免 Electron 版本切换时主窗口依赖隐式行为。
+      sandbox: true,
       nodeIntegration: false,
       contextIsolation: true,
       preload: path.join(__dirname, 'preload.js') // 仅通过受限桥接访问本地能力。
     },
     autoHideMenuBar: true,
   });
+  configureMainPage(win.webContents);
 
   // HTML 标题更新不得覆盖开发标记，避免与同时打开的正式安装版混淆。
   win.on('page-title-updated', event => {

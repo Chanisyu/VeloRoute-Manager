@@ -75,6 +75,20 @@ test('桌面静态构建导入 GPX 和 FIT 并在重启后恢复路线来源', a
     expect(await desktop.evaluate(({ app }) => app.getPath('userData'))).toBe(dataDir);
     expect(await desktop.evaluate(({ app }) => app.isPackaged)).toBe(false);
     expect(page.url()).toMatch(/^file:/);
+    // 固定地图官网链接应交给系统浏览器。替换最后一步，避免 CI 实际打开浏览器或联网。
+    await desktop.evaluate(({ shell }) => {
+      globalThis.openedMapLinks = [];
+      shell.openExternal = async address => { globalThis.openedMapLinks.push(address); };
+    });
+    const mainAddress = page.url();
+    await page.getByRole('link', { name: '前往 Mapbox 官网获取访问令牌', exact: true }).click();
+    await expect.poll(() => desktop.evaluate(() => globalThis.openedMapLinks)).toEqual(['https://mapbox.com/']);
+    // 普通第三方链接既不能创建应用窗口，也不能委托系统打开。
+    expect(await page.evaluate(() => window.open('https://example.invalid/', '_blank') === null)).toBe(true);
+    expect(await desktop.evaluate(() => globalThis.openedMapLinks)).toEqual(['https://mapbox.com/']);
+    expect(desktop.windows()).toHaveLength(1);
+    expect(page.url()).toBe(mainAddress);
+    expect(await page.evaluate(async () => (await navigator.permissions.query({ name: 'geolocation' })).state)).toBe('denied');
     await openLibrary(page);
     await expect(page.locator('app-management-view > div')).toHaveCSS('display', 'flex');
     await expect.poll(() => page.evaluate(() => typeof window.mapboxgl?.Map)).toBe('function');

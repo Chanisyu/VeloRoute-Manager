@@ -34,7 +34,7 @@
 
 - 界面统一使用简体中文，Mapbox 控件和桌面菜单亦提供中文；保留品牌、格式名称、单位及底图英文名称（`Outdoors (3D)`、`OpenStreetMap`）。仅首次默认目录、新导入简介使用中文，不批量翻译已有用户名称或简介，也不更改 JSON 字段名。`shared/user-messages.mjs` 统一平台错误的中文说明。
 - `RouteData` 保存 UUID、所属 `folderId`、名称/描述、`points`、`segmentStarts`、`stats`、`sourceFormat`、颜色及显隐。点为 `{lat, lon, ele}`，高程缺失为 null；GeoJSON 使用 `[lon, lat]`，已知分段绘制为 MultiLineString。删除文件夹会连同路线删除。
-- GPX 导入保留原始点序和 trkseg、rte 边界，读取 trkpt/rtept，不导入 wpt，不保留 XML、时间和扩展字段。编辑器导回走相同导入流程并新增路线。统计 v1 按20m RDP关键轮廓及±100m趋势残差平滑累计升降；均值为距离加权上坡坡度，最大坡度为完整100m窗口。跨分段/长缺口不求最大坡度，无50%硬截断；数据不足用null。原始点不被滤波覆盖。
+- GPX 导入保留原始点序和 trkseg、rte 边界，读取 trkpt/rtept 及 Garmin RoutePointExtension 中的形状点，不导入 wpt，不保存原始 XML、时间和其他扩展字段。编辑器导回走相同导入流程并新增路线。统计 v1 按20m RDP关键轮廓及±100m趋势残差平滑累计升降；均值为距离加权上坡坡度，最大坡度为完整100m窗口。跨分段/长缺口不求最大坡度，无50%硬截断；数据不足用null。原始点不被滤波覆盖。
 - FIT 保存有效定位点及高程，优先使用增强高程。缺定位、计时启停与后续会话起点切分轨迹。四项高程指标读取会话汇总，缺项为 null，不从逐点高程或坡度重算。新版保存 `stats.source: 'fit-session'`，与 `algorithmVersion` 互斥。
 - 历史统计保留原值，旧 FIT 需重新导入原文件才能读取码表汇总。路线详情的“最大坡度”在 GPX 指最大100米平均上坡坡度，在 FIT 指设备汇总的最大上坡坡度。解释集中在设置页默认折叠的“路线统计与计算说明”。
 - 剖面按原始高程绘制并保留分段，缺高程处断开且不显示提示。悬停20m坡度使用同一有效区间内前后各10m的插值高差；不足完整窗口省略该字段，不沿用顶部100m最大坡度的间距筛选规则。缩放/拖动不保存、不改原始数据。
@@ -53,6 +53,6 @@
 - `npm run check` 执行语法检查、存储故障测试、生产构建及 Playwright 浏览器/Electron 测试；`npm run test:storage` 单独验证存储层。首次安装浏览器命令不变；测试使用 4201 端口及临时目录。
 - `npm run test:statistics` 验证解析解、分段、缺高程、重复位置、采样缺口及200条可复现随机轨迹的不变量；已接入完整检查。
 - `npm run test:fit` 验证 FIT 字段换算、分段、损坏文件与码表样例，已接入完整检查。
-- `npm run electron:build` 使用相对资源路径，输出 `release/`，禁用自动发布；当前使用 Electron 默认图标。GitHub Actions 在 Windows 上检查构建、测试及安装包生成。
+- `npm run electron:build` 使用相对资源路径和统一应用图标，输出 `release/`，禁用自动发布。GitHub Actions 在 Windows 上运行测试、构建 x64 安装程序及生成校验清单。标签匹配、试装和发行说明见[发行手册](documentation/RELEASING.md)。
 - 功能变更验证受影响的 GPX/FIT 导入、地图交互、重启持久化及备份恢复流程；交付前验证安装包。不要把普通界面调整变成每次重新安装。
 - 旧框架依赖升级另行处理。存储变更必须验证旧格式、损坏文件、失败写入、重试及退出保存，不访问用户正式数据。
