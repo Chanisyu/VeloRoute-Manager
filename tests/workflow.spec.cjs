@@ -216,14 +216,23 @@ test('GPX Studio 使用隔离窗口打开本机副本，编辑结果导回原文
         '<rte><rtept lat="23" lon="115"/><rtept lat="23" lon="115.01"/></rte></gpx>')
     });
     await expect(page.getByText('编辑后的山路', { exact: true })).toBeVisible();
+    const snapshotPath = path.join(directory, 'storage.json');
     await expect.poll(async () => {
-      const data = JSON.parse(await fs.readFile(path.join(directory, 'storage.json'), 'utf8'));
+      let snapshot;
+      try {
+        snapshot = await fs.readFile(snapshotPath, 'utf8');
+      } catch (error) {
+        // 路线先出现在界面，首次防抖落盘可能尚未完成。仅缺少文件时继续轮询，其他读取错误直接报告。
+        if (error.code === 'ENOENT') return undefined;
+        throw error;
+      }
+      const data = JSON.parse(snapshot);
       return data.routes.map(route => [route.name, route.folderId, route.sourceFormat, route.segmentStarts]);
     }).toEqual([
       ['山路 & 测试', '1', 'GPX', [0, 2]],
       ['编辑后的山路', '1', 'GPX', [0, 3]]
     ]);
-    const data = JSON.parse(await fs.readFile(path.join(directory, 'storage.json'), 'utf8'));
+    const data = JSON.parse(await fs.readFile(snapshotPath, 'utf8'));
     expect(data.routes[0].points[0]).toEqual({ lat: 0.0000001, lon: 114, ele: 0 });
     expect(data.routes[1].points[1]).toEqual({ lat: 22.005, lon: 114.002, ele: null });
     expect(data.routes[1].id).not.toBe(data.routes[0].id);
